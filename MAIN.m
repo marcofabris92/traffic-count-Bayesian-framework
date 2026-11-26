@@ -3,6 +3,20 @@ clc
 close all
 
 %% ==============================================================
+% COMMAND WINDOW LOGGING
+% ==============================================================
+
+logFile = 'output.txt';
+
+% Remove any previous log file
+if exist(logFile, 'file')
+    delete(logFile);
+end
+
+% Start recording Command Window output
+diary(logFile);
+
+%% ==============================================================
 % DATA LOADING
 % ==============================================================
 
@@ -26,8 +40,8 @@ numSensors = size(Sensors,2);
 % The dataset is divided into blocks of length T_0.
 % kk selects which block to analyze.
 
-T_0 = 2*3600;   % 2 hours expressed in seconds
-kk  = 1;        % block index (0-based logic shifted by 1)
+T_0 = 10*3600;   % 2 hours expressed in seconds
+kk  = 0;        % block index (0-based logic shifted by 1)
 
 tm_x = 1 + kk*T_0;      % initial time index for oracle
 tM_x = T_0 + kk*T_0;    % final time index for oracle
@@ -158,53 +172,75 @@ for Delta = 0:DeltaMax
     for n = 1:numSensors
 
         % ------------------------------------------------------
-        % Estimate delay kernel π_i(d)
+        % Estimate delay kernel π_i(d) and false positive rate
         % ------------------------------------------------------
-        % r_xy(d) counts how often sensor detections align
-        % with oracle detections at delay d.
 
-        r_xy = zeros(2*Delta+1,1);
-        thetaFP_hat = 0;   % false positive rate
+        r_xy_num = zeros(2*Delta+1,1);
+        r_xy_den = zeros(2*Delta+1,1);
+
+        thetaFP_num = 0;
+        thetaFP_den = 0;
 
         for k = 1:T
 
-            FP_flag = 1;
+            % Identify oracle detections within the temporal window
+            oracle_window = false(2*Delta+1,1);
 
-            if chi(y(k,n))
+            for d = -Delta:Delta
 
-                for d = -Delta:Delta
+                kd = k + d;
 
-                    kd = k + d;
-
-                    if kd >= 1 && kd <= T && chi(x(kd))
-                        FP_flag = 0;
-                        r_xy(d+Delta+1) = r_xy(d+Delta+1) + 1;
-                    end
+                if kd >= 1 && kd <= T && chi(x(kd))
+                    oracle_window(d+Delta+1) = true;
                 end
-            else
-                FP_flag = 0;
             end
 
-            thetaFP_hat = thetaFP_hat + FP_flag;
+            % No oracle detection in the window:
+            % estimate the false positive rate
+            if ~any(oracle_window)
+
+                thetaFP_den = thetaFP_den + 1;
+
+                if chi(y(k,n))
+                    thetaFP_num = thetaFP_num + 1;
+                end
+
+            % Exactly one oracle detection in the window:
+            % estimate the conditional detection probability at that delay
+            elseif sum(oracle_window) == 1
+
+                d = find(oracle_window);
+
+                r_xy_den(d) = r_xy_den(d) + 1;
+
+                if chi(y(k,n))
+                    r_xy_num(d) = r_xy_num(d) + 1;
+                end
+            end
         end
 
-        TR = sum(r_xy);
-
-        % Stabilize FP estimate
-        thetaFP_hat = max(min(thetaFP_hat/T,0.99999),0.00001);
-
-        % Normalize kernel
-        if TR == 0
-            % No reliable alignment → uniform kernel
-            pi_hat = (1-thetaFP_hat) * ...
-                     ones(size(r_xy)) / numel(r_xy);
+        % Estimate false positive rate
+        if thetaFP_den > 0
+            thetaFP_hat = thetaFP_num / thetaFP_den;
         else
-            pi_hat = (1-thetaFP_hat) * r_xy / TR;
+            thetaFP_hat = 0.00001;
         end
+
+        thetaFP_hat = max(min(thetaFP_hat,0.99999),0.00001);
+
+        % Estimate conditional detection probabilities π_i(d)
+        pi_hat = zeros(2*Delta+1,1);
+        for d = -Delta:Delta
+            idx = d+Delta+1;
+            if r_xy_den(idx) ~= 0
+                pi_hat(idx) = r_xy_num(idx) / r_xy_den(idx);
+            end
+        end
+
 
         %% ------------------------------------------------------
         % Log-likelihood computation
-        % ------------------------------------------------------
+        %% ------------------------------------------------------
         % Compute:
         %   p = Pr(Y(k)=0 | X, Δ)
         % and accumulate log-likelihood.
@@ -325,6 +361,7 @@ for n = 1:numSensors
 end
 
 
+
 %% ==============================================================
 % SENSOR ERROR SUMMARY
 % ==============================================================
@@ -352,6 +389,8 @@ avgErr = avgErr / 100;
 % error('stop')
 
 
+
+
 %% ==============================================================
 % SENSOR MATCHING USING A TECHNIQUE FROM OPERATIONS RESEARCH
 %
@@ -374,13 +413,14 @@ bestTimes = NaN(numVehs, numSensors);
 numCat = 4;
 EXPONENT = 1;
 nrm_cat = 1+numCat^EXPONENT;
-Prob_factor = 10000;
+Prob_factor = 100;
 Penalty = 1+ceil(Prob_factor*T);
 
 weight = Penalty*ones(numVehs,T,numSensors); % vehicles x times x sensors
-associationsP = zeros(1,numSensors);
-associationsI = zeros(1,numSensors);
-noAssociations = zeros(1,numSensors);
+associations_compatible = zeros(1,numSensors);
+associations_incompatible = zeros(1,numSensors);
+associations_unmatched = zeros(1,numSensors);
+E = [0.5 0.5 0.5];
 for n = 1:numSensors
 
     W = bestDelta(n);
@@ -390,28 +430,16 @@ for n = 1:numSensors
     matched = zeros(numVehs,1);
     for v = 1:numVehs
         for k = 1:T
-            if abs(k-kx(v)) <= W
+            if abs(k-kx(v)) <= W  
                 if k == kx(v) && y(k,n) == x(k) % compatible association
                     weight(v,k,n) = 0;
                     matched(v) = 1; 
-                elseif y(k,n) > 0 % incompatible association
-                    weight(v,k,n) = ceil(Prob_factor * err(k,n) * (1+(abs(y(k,n)-x(kx(v)))^EXPONENT))/nrm_cat );
+                elseif y(k,n) > 0 && err(k,n) <= E(n)  % incompatible association 
+                    weight(v,k,n) = ceil(Prob_factor * (0+1*(1+(abs(y(k,n)-x(kx(v)))^EXPONENT))/nrm_cat) );
                 end
             end
         end
     end
-
-    % Heuristics on weights for optimal associations:
-    % increases n° of total mismatches but improves the quality of
-    % associations established
-    % for v = 1:numVehs
-    %     if matched(v)
-    %         kv = kx(v);
-    %         for vv = [1:v-1 v+1:numVehs]
-    %             weight(vv,kv,n) = Penalty;
-    %         end
-    %     end
-    % end
 
     % Shortest path program
     Mat = +Inf*ones(T,numVehs); % times x vehicles
@@ -460,11 +488,11 @@ for n = 1:numSensors
             dMat = dMat - Mat(kk,v-1);
         end
         if dMat == 0 % association: perfect match
-            associationsP(n) = associationsP(n) + 1;
+            associations_compatible(n) = associations_compatible(n) + 1;
         elseif dMat > 0 && dMat < Penalty % association: imperfect match
-            associationsI(n) = associationsI(n) + 1;
+            associations_incompatible(n) = associations_incompatible(n) + 1;
         elseif dMat >= Penalty % no association
-            noAssociations(n) = noAssociations(n) + 1;
+            associations_unmatched(n) = associations_unmatched(n) + 1;
         end
     end
     
@@ -486,9 +514,9 @@ for n = 1:numSensors
 end
 
 %%
-associationsP
-associationsI
-noAssociations
+associations_compatible
+associations_incompatible
+associations_unmatched
 
 %error('STOP here')
 
@@ -544,9 +572,11 @@ for v = 1:numVehs
     end
 end
 
-%% Confusion Matrix: compuation of Accuracy, Precision, Recall and Matthews correlation coefficient
+%% Confusion Matrix: computation of Accuracy, Precision, Recall and Matthews correlation coefficient
 
 Confusion_Matrix
+
+No_detection = Confusion_Matrix(:,numCat+1,:);
 
 Confusion_Matrix = Confusion_Matrix(:,1:numCat,:);
 
@@ -565,7 +595,7 @@ for n = 1:num_slices
     
     % --- 1. GLOBAL ACCURACY CALCULATION ---
     TP_global = sum(diag(Current_Matrix)); 
-    Total_Data = sum(Current_Matrix(:));  
+    Total_Data = sum(Current_Matrix(:)) + sum(No_detection(:,:,n));  
     
     if Total_Data > 0
         Accuracy_Global_All(n) = TP_global / Total_Data;
@@ -579,7 +609,7 @@ for n = 1:num_slices
 
     for i = 1:num_rows
         TP = Current_Matrix(i, i);
-        Total_Row_Real = sum(Current_Matrix(i, :));
+        Total_Row_Real = sum(Current_Matrix(i, :)) + sum(No_detection(:,:,n));
         Total_Col_Pred = sum(Current_Matrix(:, i));
         
         % Calculate Recall (handle division by zero)
@@ -600,7 +630,7 @@ for n = 1:num_slices
     % --- 3. MULTI-CLASS MATTHEWS CORRELATION COEFFICIENT (MCC) ---
     % Gorodkin generalization for rectangular or non-square matrices
     c = sum(diag(Current_Matrix));
-    s = sum(Current_Matrix(:));
+    s = sum(Current_Matrix(:)) + sum(No_detection(:,:,n));
     pk = sum(Current_Matrix, 1);   % Column sums
     qk = sum(Current_Matrix, 2)';  % Row sums (transposed to row vector)
 
@@ -738,7 +768,32 @@ end
 
 
 
+%% ==============================================================
+% CLOSE COMMAND WINDOW LOGGING
+% ==============================================================
 
+diary off;
+
+fprintf('\nCommand Window output saved to: %s\n', logFile);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%*****************************************************************
 
 
 
