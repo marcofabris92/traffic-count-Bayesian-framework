@@ -609,7 +609,7 @@ for n = 1:num_slices
 
     for i = 1:num_rows
         TP = Current_Matrix(i, i);
-        Total_Row_Real = sum(Current_Matrix(i, :)) + sum(No_detection(:,:,n));
+        Total_Row_Real = sum(Current_Matrix(i, :)) + sum(No_detection(i,:,n));
         Total_Col_Pred = sum(Current_Matrix(:, i));
         
         % Calculate Recall (handle division by zero)

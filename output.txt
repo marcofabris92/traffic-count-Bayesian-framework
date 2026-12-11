@@ -12417,9 +12417,9 @@ MCC             : 69.13%
 
 Per-Class Breakdown:
   Class 1 -> Precision:   0.00% | Recall:   0.00%
-  Class 2 -> Precision:  95.89% | Recall:  95.13%
-  Class 3 -> Precision:  71.39% | Recall:  64.45%
-  Class 4 -> Precision:  94.12% | Recall:  42.11%
+  Class 2 -> Precision:  95.89% | Recall:  95.60%
+  Class 3 -> Precision:  71.39% | Recall:  72.62%
+  Class 4 -> Precision:  94.12% | Recall:  64.65%
 ==================================================
 
 ==================================================
@@ -12429,10 +12429,10 @@ Global Accuracy : 88.29%
 MCC             : 66.07%
 
 Per-Class Breakdown:
-  Class 1 -> Precision:  50.00% | Recall:   1.97%
-  Class 2 -> Precision:  95.88% | Recall:  91.36%
-  Class 3 -> Precision:  78.37% | Recall:  48.17%
-  Class 4 -> Precision:  95.77% | Recall:  24.29%
+  Class 1 -> Precision:  50.00% | Recall:  17.39%
+  Class 2 -> Precision:  95.88% | Recall:  91.81%
+  Class 3 -> Precision:  78.37% | Recall:  72.05%
+  Class 4 -> Precision:  95.77% | Recall:  68.69%
 ==================================================
 
 ==================================================
@@ -12443,9 +12443,9 @@ MCC             : 35.04%
 
 Per-Class Breakdown:
   Class 1 -> Precision:   0.00% | Recall:   0.00%
-  Class 2 -> Precision:  97.02% | Recall:  66.74%
-  Class 3 -> Precision:  20.09% | Recall:  20.76%
-  Class 4 -> Precision:  34.34% | Recall:  21.62%
+  Class 2 -> Precision:  97.02% | Recall:  67.25%
+  Class 3 -> Precision:  20.09% | Recall:  39.19%
+  Class 4 -> Precision:  34.34% | Recall:  91.92%
 ==================================================
 
 
