@@ -629,19 +629,24 @@ for n = 1:num_slices
 
     % --- 3. MULTI-CLASS MATTHEWS CORRELATION COEFFICIENT (MCC) ---
     % Gorodkin generalization for rectangular or non-square matrices
+
     c = sum(diag(Current_Matrix));
     s = sum(Current_Matrix(:)) + sum(No_detection(:,:,n));
-    pk = sum(Current_Matrix, 1);   % Column sums
-    qk = sum(Current_Matrix, 2)';  % Row sums (transposed to row vector)
-
-    % Expand qk to match pk dimensions if the matrix has an extra ghost column
-    if num_cols > num_rows
-        qk(num_cols) = 0; 
-    end
-
-    num = c * s - sum(pk .* qk);
-    den = sqrt( (s^2 - sum(pk.^2)) * (s^2 - sum(qk.^2)) );
-
+    
+    % Column sums for the C vehicle classes
+    pk = sum(Current_Matrix, 1);
+    
+    % Row sums, including unmatched detections
+    qk = sum(Current_Matrix, 2)' + No_detection(:,1,n)';
+    
+    % Marginal corresponding to the unmatched-detection column
+    p0 = sum(No_detection(:,:,n));
+    
+    num = c*s - sum(pk .* qk);
+    
+    den = sqrt((s^2 - sum(pk.^2) - p0^2) * ...
+               (s^2 - sum(qk.^2)));
+    
     if den == 0
         MCC_All(n) = 0;
     else

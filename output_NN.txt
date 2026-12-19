@@ -12413,7 +12413,7 @@ Confusion_Matrix(:,:,3) =
        EVALUATION RESULTS FOR SLICE n = 1       
 ==================================================
 Global Accuracy : 80.86%
-MCC             : 56.05%
+MCC             : 48.24%
 
 Per-Class Breakdown:
   Class 1 -> Precision:   0.00% | Recall:   0.00%
@@ -12426,7 +12426,7 @@ Per-Class Breakdown:
        EVALUATION RESULTS FOR SLICE n = 2       
 ==================================================
 Global Accuracy : 79.63%
-MCC             : 56.59%
+MCC             : 48.37%
 
 Per-Class Breakdown:
   Class 1 -> Precision:  42.86% | Recall:  13.04%
@@ -12439,7 +12439,7 @@ Per-Class Breakdown:
        EVALUATION RESULTS FOR SLICE n = 3       
 ==================================================
 Global Accuracy : 60.59%
-MCC             : 36.30%
+MCC             : 28.36%
 
 Per-Class Breakdown:
   Class 1 -> Precision:   0.00% | Recall:   0.00%
